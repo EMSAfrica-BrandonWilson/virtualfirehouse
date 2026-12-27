@@ -45,8 +45,16 @@ test('action-based service-role endpoints enforce guest restrictions before acce
       assert.equal((await invoke('POST', 'save')).status, 403, `${module}: guest write`);
       assert.equal((await invoke('POST', 'audit_log')).status, 403, `${module}: guest privileged action`);
       assert.equal(businessRequests, 0);
-      assert.equal((await invoke('GET')).status, 200, `${module}: guest GET`);
-      assert.ok(businessRequests > 0);
+      if (module.includes('vehicle-station-assignments')) {
+        assert.equal((await invoke('GET')).status, 403, `${module}: guest cannot read operational assignments`);
+        assert.equal(businessRequests, 0);
+        role = 'user';
+        assert.equal((await invoke('GET')).status, 200, `${module}: user GET`);
+        assert.ok(businessRequests > 0);
+      } else {
+        assert.equal((await invoke('GET')).status, 200, `${module}: guest GET`);
+        assert.ok(businessRequests > 0);
+      }
       if (module.includes('vehicle-station-assignments')) {
         const result = await captured!(new Request('https://local.example.invalid/function?date=2026-01-01%26select%3D*', {
           headers: { authorization: 'Bearer test-session' },

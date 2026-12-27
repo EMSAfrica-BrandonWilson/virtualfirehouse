@@ -363,9 +363,9 @@ declare const __VITE_SUPABASE_ANON_KEY__: string;
 
 export const VehicleEnhanced: React.FC = () => {
   const accountRole = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading || accountRole.refreshing, accountRole.error);
+  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading, accountRole.error);
   const readOnlyRef = React.useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  readOnlyRef.current = readOnly || accountRole.refreshing;
   useNavigate();
   const { imageUrl, loading: imageLoading, error: imageError } = usePageImage('register-vehicles', '/images/FireEngine.png');
 

@@ -1,4 +1,5 @@
 import { checkRequestAccess } from '../_shared/request-access.ts';
+import { getSupabaseSecretKey } from '../_shared/service-key.ts';
 
 Deno.serve(async (req: Request) => {
     const corsHeaders = {
@@ -14,27 +15,27 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-        const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+        const serviceRoleKey = getSupabaseSecretKey();
         const supabaseUrl = Deno.env.get('SUPABASE_URL');
 
         if (!serviceRoleKey || !supabaseUrl) {
             throw new Error('Supabase configuration missing');
         }
-        const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, req.method === 'GET' ? 'read' : 'write');
+        const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, req.method === 'GET' ? 'sensitive-read' : 'write');
         if ('message' in access) return new Response(JSON.stringify({ error: access.message }), {
             status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
 
         const url = new URL(req.url);
         const method = req.method;
-        
+
         let response;
 
         if (method === 'GET') {
             // Get all vehicles and enrich with dropdown names
             const vehiclesResponse = await fetch(`${supabaseUrl}/rest/v1/vehicles?select=*&order=id.asc`, {
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
+
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -57,19 +58,19 @@ Deno.serve(async (req: Request) => {
             const [callSignsRes, vehicleTypesRes, vehicleMakesRes] = await Promise.all([
                 fetch(`${supabaseUrl}/rest/v1/call_signs?select=*&active=eq.true&order=name`, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                         'apikey': serviceRoleKey
                     }
                 }),
                 fetch(`${supabaseUrl}/rest/v1/vehicle_types?select=*&active=eq.true&order=name`, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                         'apikey': serviceRoleKey
                     }
                 }),
                 fetch(`${supabaseUrl}/rest/v1/vehicle_makes?select=*&active=eq.true&order=name`, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                         'apikey': serviceRoleKey
                     }
                 })
@@ -149,7 +150,7 @@ Deno.serve(async (req: Request) => {
                 for (const check of uniqueChecks) {
                     const checkResponse = await fetch(`${supabaseUrl}/rest/v1/vehicles?select=id&${check.field}=eq.${encodeURIComponent(check.value)}`, {
                         headers: {
-                            'Authorization': `Bearer ${serviceRoleKey}`,
+
                             'apikey': serviceRoleKey
                         }
                     });
@@ -171,13 +172,13 @@ Deno.serve(async (req: Request) => {
                 // Map names to IDs
                 const [callSignsRes, vehicleTypesRes, vehicleMakesRes] = await Promise.all([
                     fetch(`${supabaseUrl}/rest/v1/call_signs?select=*&active=eq.true&order=name`, {
-                        headers: { 'Authorization': `Bearer ${serviceRoleKey}`, 'apikey': serviceRoleKey }
+                        headers: { 'apikey': serviceRoleKey }
                     }),
                     fetch(`${supabaseUrl}/rest/v1/vehicle_types?select=*&active=eq.true&order=name`, {
-                        headers: { 'Authorization': `Bearer ${serviceRoleKey}`, 'apikey': serviceRoleKey }
+                        headers: { 'apikey': serviceRoleKey }
                     }),
                     fetch(`${supabaseUrl}/rest/v1/vehicle_makes?select=*&active=eq.true&order=name`, {
-                        headers: { 'Authorization': `Bearer ${serviceRoleKey}`, 'apikey': serviceRoleKey }
+                        headers: { 'apikey': serviceRoleKey }
                     })
                 ]);
                 const callSigns = await callSignsRes.json();
@@ -238,7 +239,7 @@ Deno.serve(async (req: Request) => {
                 const createResponse = await fetch(`${supabaseUrl}/rest/v1/vehicles`, {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                         'apikey': serviceRoleKey,
                         'Content-Type': 'application/json',
                         'Prefer': 'return=representation'
@@ -291,7 +292,7 @@ Deno.serve(async (req: Request) => {
                 for (const check of uniqueChecks) {
                     const checkResponse = await fetch(`${supabaseUrl}/rest/v1/vehicles?select=id&${check.field}=eq.${encodeURIComponent(check.value)}&id=not.eq.${encodeURIComponent(vehicleId)}`, {
                         headers: {
-                            'Authorization': `Bearer ${serviceRoleKey}`,
+
                             'apikey': serviceRoleKey
                         }
                     });
@@ -313,13 +314,13 @@ Deno.serve(async (req: Request) => {
                 // Map names to IDs
                 const [callSignsResUpd, vehicleTypesResUpd, vehicleMakesResUpd] = await Promise.all([
                     fetch(`${supabaseUrl}/rest/v1/call_signs?select=*&active=eq.true&order=name`, {
-                        headers: { 'Authorization': `Bearer ${serviceRoleKey}`, 'apikey': serviceRoleKey }
+                        headers: { 'apikey': serviceRoleKey }
                     }),
                     fetch(`${supabaseUrl}/rest/v1/vehicle_types?select=*&active=eq.true&order=name`, {
-                        headers: { 'Authorization': `Bearer ${serviceRoleKey}`, 'apikey': serviceRoleKey }
+                        headers: { 'apikey': serviceRoleKey }
                     }),
                     fetch(`${supabaseUrl}/rest/v1/vehicle_makes?select=*&active=eq.true&order=name`, {
-                        headers: { 'Authorization': `Bearer ${serviceRoleKey}`, 'apikey': serviceRoleKey }
+                        headers: { 'apikey': serviceRoleKey }
                     })
                 ]);
                 const callSignsUpd = await callSignsResUpd.json();
@@ -379,7 +380,7 @@ Deno.serve(async (req: Request) => {
                 const updateResponse = await fetch(`${supabaseUrl}/rest/v1/vehicles?id=eq.${encodeURIComponent(vehicleId)}`, {
                     method: 'PATCH',
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                         'apikey': serviceRoleKey,
                         'Content-Type': 'application/json',
                         'Prefer': 'return=representation'
@@ -402,7 +403,7 @@ Deno.serve(async (req: Request) => {
                 const deleteResponse = await fetch(`${supabaseUrl}/rest/v1/vehicles?id=eq.${encodeURIComponent(vehicleId)}`, {
                     method: 'DELETE',
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                         'apikey': serviceRoleKey
                     }
                 });

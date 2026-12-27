@@ -384,9 +384,9 @@ const LEAVE_TYPES = [
 
 export const LeaveRecording: React.FC = () => {
   const accountRole = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading || accountRole.refreshing, accountRole.error);
+  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading, accountRole.error);
   const readOnlyRef = React.useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  readOnlyRef.current = readOnly || accountRole.refreshing;
   // Page header image (dynamic via Supabase with static fallback)
   const { imageUrl: headerImageUrl, loading: headerLoading } = usePageImage('leave-recording', '/images/HR.png');
   const navigate = useNavigate();

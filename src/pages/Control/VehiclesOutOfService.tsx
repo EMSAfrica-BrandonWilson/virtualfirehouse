@@ -306,9 +306,9 @@ export default function VehiclesOutOfService() {
   const navigate = useNavigate();
   const { user, userProfile, loading: authLoading } = useAuth();
   const accountRole = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading || accountRole.refreshing, accountRole.error);
+  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading, accountRole.error);
   const readOnlyRef = useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  readOnlyRef.current = readOnly || accountRole.refreshing;
   const userId = user?.id;
   const loadRequest = useRef(0);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);

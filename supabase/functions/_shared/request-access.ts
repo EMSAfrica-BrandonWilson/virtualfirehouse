@@ -4,7 +4,7 @@ type WriteAccessDenied = { allowed: false; status: 401 | 403 | 503; message: str
 const isWriteAccessDenied = (result: WriteAccessResult): result is WriteAccessDenied => 'message' in result;
 
 type Fetcher = typeof fetch;
-type AccessMode = 'read' | 'write';
+type AccessMode = 'read' | 'sensitive-read' | 'write';
 type RequestAccessResult = { allowed: true; role: 'guest' | 'user' | 'administrator' | 'system_admin' }
   | { allowed: false; status: 401 | 403 | 503; message: string };
 

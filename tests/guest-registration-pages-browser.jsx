@@ -26,7 +26,7 @@ async function run() {
       { role: 'guest' }, { role: 'pending' }, { role: null, loading: true },
       { role: 'user', error: 'verification failed' }, { role: 'user', refreshing: true }, { role: 'user' }
     ]) {
-      const writable = state.role === 'user' && !state.error && !state.refreshing;
+      const writable = state.role === 'user' && !state.error;
       window.roleState = { loading: false, refreshing: false, error: null, ...state };
       window.writes = 0;
       const root = createRoot(document.getElementById('root'));
@@ -35,7 +35,7 @@ async function run() {
       assert(Boolean(button(page.action)) === writable, `${page.action} visibility incorrect for ${JSON.stringify(state)}`);
       assert(writable || document.body.textContent.includes('Read-only access'), 'Missing read-only message');
       assert(window.writes === 0, 'Initial page load wrote data');
-      if (writable) {
+      if (writable && !state.refreshing) {
         button(page.action).click();
         await wait(100);
         window.roleState = { role: 'guest', loading: false, refreshing: false, error: null };
@@ -58,6 +58,17 @@ async function run() {
   const input = document.querySelector('#equipment_name');
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Test equipment');
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  window.roleState = { role: 'user', loading: false, refreshing: true, error: null };
+  root.render(React.createElement(Equipment));
+  await wait(100);
+  assert(document.querySelector('#equipment_name') === input && input.value === 'Test equipment', 'Role refresh lost the equipment draft');
+  document.querySelector('#equipment-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await wait(100);
+  assert(!window.duplicateStarted && window.writes === 0, 'Equipment submission started during role refresh');
+  window.roleState = { role: 'user', loading: false, refreshing: false, error: null };
+  root.render(React.createElement(Equipment));
+  await wait(100);
+  assert(input.value === 'Test equipment', 'Equipment draft was not restored after role refresh');
   document.querySelector('#equipment-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await until(() => window.duplicateStarted, 'Equipment submission did not start');
   window.roleState = { role: 'guest', loading: false, refreshing: false, error: null };

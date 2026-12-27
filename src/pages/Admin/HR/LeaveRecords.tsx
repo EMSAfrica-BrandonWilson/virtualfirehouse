@@ -410,9 +410,9 @@ const LEAVE_TYPES = [
 
 export const LeaveRecords: React.FC = () => {
   const accountRole = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading || accountRole.refreshing, accountRole.error);
+  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading, accountRole.error);
   const readOnlyRef = React.useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  readOnlyRef.current = readOnly || accountRole.refreshing;
   const navigate = useNavigate();
   const { imageUrl: headerImageUrl, loading: headerLoading } = usePageImage('leave-records', '/images/HR.png');
   const [leaveRecords, setLeaveRecords] = useState<LeaveRecord[]>([]);

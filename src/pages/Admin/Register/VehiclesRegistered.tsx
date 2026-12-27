@@ -254,9 +254,9 @@ interface Vehicle {
 
 export const VehiclesRegistered: React.FC = () => {
   const accountRole = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading || accountRole.refreshing, accountRole.error);
+  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading, accountRole.error);
   const readOnlyRef = React.useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  readOnlyRef.current = readOnly || accountRole.refreshing;
   const navigate = useNavigate();
   const { imageUrl, loading: imageLoading, error: imageError } = usePageImage('register-vehicles', '/images/FireEngine.png');
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);

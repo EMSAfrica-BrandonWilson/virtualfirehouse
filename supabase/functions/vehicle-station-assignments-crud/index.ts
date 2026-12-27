@@ -1,4 +1,5 @@
 import { checkRequestAccess } from '../_shared/request-access.ts';
+import { getSupabaseSecretKey } from '../_shared/service-key.ts';
 
 Deno.serve(async (req: Request) => {
     const corsHeaders = {
@@ -14,26 +15,26 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-        const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+        const serviceRoleKey = getSupabaseSecretKey();
         const supabaseUrl = Deno.env.get('SUPABASE_URL');
 
         if (!serviceRoleKey || !supabaseUrl) {
             throw new Error('Supabase configuration missing');
         }
-        const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, req.method === 'GET' ? 'read' : 'write');
+        const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, req.method === 'GET' ? 'sensitive-read' : 'write');
         if ('message' in access) return new Response(JSON.stringify({ error: { message: access.message } }), {
             status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
 
         const url = new URL(req.url);
         const method = req.method;
-        
+
         let response;
 
         if (method === 'GET') {
             // Get assignments for a specific date
             const date = url.searchParams.get('date');
-            
+
             if (!date) {
                 throw new Error('Date parameter is required');
             }
@@ -41,7 +42,7 @@ Deno.serve(async (req: Request) => {
             // Fetch assignments for the specified date
             const assignmentsResponse = await fetch(`${supabaseUrl}/rest/v1/vehicle_assignments?assignment_date=eq.${encodeURIComponent(date)}&order=call_sign.asc`, {
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
+
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -52,9 +53,9 @@ Deno.serve(async (req: Request) => {
             }
 
             const assignments = await assignmentsResponse.json();
-            
+
             response = { data: assignments };
-            
+
         } else if (method === 'POST') {
             const body = await req.json();
             const { action, assignments, date } = body;
@@ -93,18 +94,18 @@ Deno.serve(async (req: Request) => {
                 }
 
                 const results = [];
-                
+
                 // Process each assignment
                 for (const assignment of assignments) {
                     try {
                         console.log('Processing assignment:', { vehicle_id: assignment.vehicle_id, call_sign: assignment.call_sign });
-                        
+
                         // First, check if assignment already exists for this vehicle and date
                         const existingResponse = await fetch(
                             `${supabaseUrl}/rest/v1/vehicle_assignments?assignment_date=eq.${date}&vehicle_id=eq.${assignment.vehicle_id}&select=*`,
                             {
                                 headers: {
-                                    'Authorization': `Bearer ${serviceRoleKey}`,
+
                                     'apikey': serviceRoleKey
                                 }
                             }
@@ -112,11 +113,11 @@ Deno.serve(async (req: Request) => {
 
                         const existing = await existingResponse.json();
                         console.log('Existing assignment check:', { vehicle_id: assignment.vehicle_id, exists: existing.length > 0 });
-                        
+
                         if (existing.length > 0) {
                             // Update existing assignment
                             const existingAssignment = existing[0];
-                            
+
                             const updateData = {
                                 call_sign: assignment.call_sign,
                                 vehicle_type: assignment.vehicle_type,
@@ -138,7 +139,7 @@ Deno.serve(async (req: Request) => {
                                 {
                                     method: 'PATCH',
                                     headers: {
-                                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                                         'apikey': serviceRoleKey,
                                         'Content-Type': 'application/json',
                                         'Prefer': 'return=representation'
@@ -158,12 +159,12 @@ Deno.serve(async (req: Request) => {
                             console.log('Update successful, first assignment:', updatedAssignment[0]);
                             console.log('Update response status:', updateResponse.status);
                             console.log('Update response headers:', Object.fromEntries(updateResponse.headers.entries()));
-                            
+
                             if (!updatedAssignment || !updatedAssignment[0]) {
                                 console.error('Update response is empty or malformed:', updatedAssignment);
                                 throw new Error('Database update operation returned empty response');
                             }
-                            
+
                             results.push({ 
                                 action: 'updated', 
                                 assignment: updatedAssignment[0],
@@ -193,7 +194,7 @@ Deno.serve(async (req: Request) => {
                             const createResponse = await fetch(`${supabaseUrl}/rest/v1/vehicle_assignments`, {
                                 method: 'POST',
                                 headers: {
-                                    'Authorization': `Bearer ${serviceRoleKey}`,
+
                                     'apikey': serviceRoleKey,
                                     'Content-Type': 'application/json',
                                     'Prefer': 'return=representation'
@@ -212,12 +213,12 @@ Deno.serve(async (req: Request) => {
                             console.log('Create successful, first assignment:', createdAssignment[0]);
                             console.log('Create response status:', createResponse.status);
                             console.log('Create response headers:', Object.fromEntries(createResponse.headers.entries()));
-                            
+
                             if (!createdAssignment || !createdAssignment[0]) {
                                 console.error('Create response is empty or malformed:', createdAssignment);
                                 throw new Error('Database create operation returned empty response');
                             }
-                            
+
                             results.push({ 
                                 action: 'created', 
                                 assignment: createdAssignment[0],
@@ -245,14 +246,14 @@ Deno.serve(async (req: Request) => {
 
                 response = { data: results };
                 console.log('Final response being sent:', JSON.stringify(response, null, 2));
-                
+
             } else if (action === 'audit_log') {
                 // Get audit log for a specific assignment or date
                 const assignmentId = url.searchParams.get('assignment_id');
                 const auditDate = url.searchParams.get('date');
-                
+
                 let query = `${supabaseUrl}/rest/v1/vehicle_station_assignment_audit_log?select=*&order=changed_at.desc`;
-                
+
                 if (assignmentId) {
                     query += `&assignment_id=eq.${assignmentId}`;
                 } else if (auditDate) {
@@ -261,7 +262,7 @@ Deno.serve(async (req: Request) => {
 
                 const auditResponse = await fetch(query, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
+
                         'apikey': serviceRoleKey,
                         'Content-Type': 'application/json'
                     }
@@ -273,11 +274,11 @@ Deno.serve(async (req: Request) => {
 
                 const auditLog = await auditResponse.json();
                 response = { data: auditLog };
-                
+
             } else {
                 throw new Error('Invalid action');
             }
-            
+
         } else {
             throw new Error('Method not allowed');
         }

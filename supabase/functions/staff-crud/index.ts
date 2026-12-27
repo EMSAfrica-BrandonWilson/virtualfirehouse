@@ -14,13 +14,17 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-        const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+        const rawKeys = Deno.env.get('SUPABASE_SECRET_KEYS');
+        const keys: unknown = rawKeys ? JSON.parse(rawKeys) : null;
+        const serviceRoleKey = keys && typeof keys === 'object' && 'default' in keys && typeof keys.default === 'string'
+            ? keys.default : '';
         const supabaseUrl = Deno.env.get('SUPABASE_URL');
 
         if (!serviceRoleKey || !supabaseUrl) {
             throw new Error('Supabase configuration missing');
         }
-        const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, req.method === 'GET' ? 'read' : 'write');
+        // Staff records contain personal and contact information; guests cannot list them.
+        const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, 'write');
         if ('message' in access) {
             return new Response(JSON.stringify({ error: access.message }), {
                 status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
@@ -33,7 +37,6 @@ Deno.serve(async (req: Request) => {
             const staffResponse = await fetch(`${supabaseUrl}/rest/v1/staff_vfh?select=*&order=created_at.desc`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -50,7 +53,6 @@ Deno.serve(async (req: Request) => {
             const departmentsResponse = await fetch(`${supabaseUrl}/rest/v1/emergency_departments?select=id,dept_name&id=in.(${departmentIds.join(',')})`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -75,7 +77,6 @@ Deno.serve(async (req: Request) => {
                 const ranksResponse = await fetch(`${supabaseUrl}/rest/v1/ranks?select=id,name&id=in.(${rankIds.join(',')})`, {
                     method: 'GET',
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey,
                         'Content-Type': 'application/json'
                     }
@@ -160,7 +161,6 @@ Deno.serve(async (req: Request) => {
             const existingStaffResponse = await fetch(`${supabaseUrl}/rest/v1/staff_vfh?id=eq.${staffId}`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -181,7 +181,6 @@ Deno.serve(async (req: Request) => {
             const duplicateCheckResponse = await fetch(`${supabaseUrl}/rest/v1/staff_vfh?department_id=eq.${departmentId}&staff_id=eq.${encodeURIComponent(staffIdNumber)}&id=neq.${staffId}`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -217,7 +216,7 @@ Deno.serve(async (req: Request) => {
                     const uploadResponse = await fetch(`${supabaseUrl}/storage/v1/object/staff-images/${uniqueFileName}`, {
                         method: 'POST',
                         headers: {
-                            'Authorization': `Bearer ${serviceRoleKey}`,
+                            'apikey': serviceRoleKey,
                             'Content-Type': mimeType,
                             'x-upsert': 'true'
                         },
@@ -266,7 +265,6 @@ Deno.serve(async (req: Request) => {
             const updateResponse = await fetch(`${supabaseUrl}/rest/v1/staff_vfh?id=eq.${staffId}`, {
                 method: 'PATCH',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json',
                     'Prefer': 'return=representation'
@@ -306,7 +304,6 @@ Deno.serve(async (req: Request) => {
             const existingStaffResponse = await fetch(`${supabaseUrl}/rest/v1/staff_vfh?id=eq.${staffId}`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -326,7 +323,6 @@ Deno.serve(async (req: Request) => {
             const deleteResponse = await fetch(`${supabaseUrl}/rest/v1/staff_vfh?id=eq.${staffId}`, {
                 method: 'DELETE',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }

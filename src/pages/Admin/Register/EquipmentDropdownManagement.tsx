@@ -363,9 +363,9 @@ interface FormData {
 
 export const EquipmentDropdownManagement: React.FC = () => {
   const accountRole = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading || accountRole.refreshing, accountRole.error);
+  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading, accountRole.error);
   const readOnlyRef = React.useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  readOnlyRef.current = readOnly || accountRole.refreshing;
   const { imageUrl, loading: imageLoading } = usePageImage('register-equipment-dropdown', '/images/Equipment.png');
   const location = useLocation();
   

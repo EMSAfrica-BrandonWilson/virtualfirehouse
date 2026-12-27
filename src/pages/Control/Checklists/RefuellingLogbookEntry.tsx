@@ -376,7 +376,8 @@ const getLocalDateTimeString = (): string => {
 export const RefuellingLogbookEntry: React.FC = () => {
   const { user } = useAuth();
   const { role, loading: roleLoading, error: roleError, refreshing: roleRefreshing } = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(role, roleLoading || roleRefreshing, roleError);
+  const accessDenied = isIncidentWorkflowReadOnly(role, roleLoading, roleError);
+  const readOnly = accessDenied || roleRefreshing;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const editId = searchParams.get('edit');
@@ -419,7 +420,7 @@ export const RefuellingLogbookEntry: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (readOnly) {
+    if (accessDenied) {
       setIsFormActive(false);
       setIsEditMode(false);
       setCurrentLogId(null);
@@ -431,7 +432,7 @@ export const RefuellingLogbookEntry: React.FC = () => {
     } else {
       setIsFormActive(false);
     }
-  }, [editId, readOnly]);
+  }, [editId, accessDenied]);
 
   const loadRecordForEdit = async (logId: string) => {
     try {

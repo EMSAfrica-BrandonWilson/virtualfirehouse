@@ -13,17 +13,17 @@ Deno.serve(async (req: Request) => {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
 
+  const access = await checkRequestAccess(req, Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', 'write');
+  if ('message' in access) return new Response(JSON.stringify({ error: { message: access.message } }), {
+    status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+  });
+  if (access.role !== 'system_admin') return new Response(JSON.stringify({ error: { message: 'System administrator access is required.' } }), {
+    status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+  });
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const access = await checkRequestAccess(req, supabaseUrl, supabaseServiceKey, 'write');
-    if ('message' in access) return new Response(JSON.stringify({ error: { message: access.message } }), {
-      status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
-    if (access.role !== 'system_admin') return new Response(JSON.stringify({ error: { message: 'System administrator access is required.' } }), {
-      status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
-
     if (req.method === 'DELETE') {
       const requestData = await req.json();
       const { confirm_deletion } = requestData;

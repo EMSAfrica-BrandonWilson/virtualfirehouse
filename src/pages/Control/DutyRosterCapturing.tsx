@@ -273,7 +273,8 @@ const errorText = (error: any) => error?.message || String(error);
 export const DutyRosterCapturing: React.FC = () => {
   const { imageUrl, loading: imageLoading } = usePageImage('duty-roster-capturing', '/images/ControlRoom.png');
   const { role, loading: roleLoading, error: roleError, refreshing: roleRefreshing } = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(role, roleLoading || roleRefreshing, roleError);
+  const accessDenied = isIncidentWorkflowReadOnly(role, roleLoading, roleError);
+  const readOnly = accessDenied || roleRefreshing;
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedFireStation, setSelectedFireStation] = useState<string>(ALL_STATIONS);
   const [selectedShift, setSelectedShift] = useState<string>(ALL_SHIFTS);
@@ -308,13 +309,13 @@ export const DutyRosterCapturing: React.FC = () => {
   const loadToken = useRef(0);
 
   useEffect(() => {
-    if (!readOnly) return;
+    if (!accessDenied) return;
     setMode('view');
     setDraft(emptyDraft());
     setEditingBase(null);
     setDeleteTarget(null);
     setFormErrors([]);
-  }, [readOnly]);
+  }, [accessDenied]);
 
   const context: RosterContext = useMemo(
     () => ({ date: selectedDate, shift: selectedShift, station: selectedFireStation }),

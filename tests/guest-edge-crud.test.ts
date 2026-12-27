@@ -21,7 +21,8 @@ test('service-role CRUD endpoints check roles before accessing business data', a
   let businessRequests = 0;
   Object.defineProperty(globalThis, 'Deno', { configurable: true, value: {
     serve: (handler: Handler) => { captured = handler; },
-    env: { get: (name: string) => name === 'SUPABASE_URL' ? 'https://local.example.invalid' : 'service-key' },
+    env: { get: (name: string) => name === 'SUPABASE_URL' ? 'https://local.example.invalid'
+      : name === 'SUPABASE_SECRET_KEYS' ? JSON.stringify({ default: 'replacement-secret-key' }) : 'service-key' },
   } });
   globalThis.fetch = async (input) => {
     const url = String(input);
@@ -47,8 +48,13 @@ test('service-role CRUD endpoints check roles before accessing business data', a
       assert.equal((await invoke('POST')).status, 403, `${module}: guest POST`);
       assert.equal(businessRequests, 0, `${module}: guest write accessed business data`);
       const result = await invoke('GET');
-      assert.equal(result.status, 200, `${module}: guest GET`);
-      assert.ok(businessRequests > 0, `${module}: allowed read did not reach business data`);
+      if (module.endsWith('/staff-crud/index.ts') || module.endsWith('/vehicle-crud/index.ts')) {
+        assert.equal(result.status, 403, `${module}: guest must not read sensitive records`);
+        assert.equal(businessRequests, 0, `${module}: guest reached sensitive records`);
+      } else {
+        assert.equal(result.status, 200, `${module}: guest GET`);
+        assert.ok(businessRequests > 0, `${module}: allowed read did not reach business data`);
+      }
     }
   } finally {
     globalThis.fetch = originalFetch;

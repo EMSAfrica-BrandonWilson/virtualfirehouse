@@ -376,9 +376,9 @@ const CONDITION_STATUS_OPTIONS = [
 
 export const Equipment: React.FC = () => {
   const accountRole = useAccountRole();
-  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading || accountRole.refreshing, accountRole.error);
+  const readOnly = isIncidentWorkflowReadOnly(accountRole.role, accountRole.loading, accountRole.error);
   const readOnlyRef = React.useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  readOnlyRef.current = readOnly || accountRole.refreshing;
   const [formEnabled, setFormEnabled] = useState(false);
   const [optionsModalOpen, setOptionsModalOpen] = useState(false);
   const [optionsModalType, setOptionsModalType] = useState<'equipment_types' | 'model_makes' | 'manufacturers' | 'location_departments' | 'equipment_categories'>('equipment_types');

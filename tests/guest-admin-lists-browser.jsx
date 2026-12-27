@@ -23,16 +23,23 @@ async function run() {
       { role: 'guest' }, { role: 'pending' }, { role: null, loading: true },
       { role: 'user', error: 'verification failed' }, { role: 'user', refreshing: true }, { role: 'user' }
     ]) {
-      const writable = state.role === 'user' && !state.error && !state.refreshing;
+      const canShowActions = state.role === 'user' && !state.error;
+      const writable = canShowActions && !state.refreshing;
       window.roleState = { loading: false, refreshing: false, error: null, ...state };
       window.writes = 0;
       const root = createRoot(document.getElementById('root'));
       root.render(React.createElement(page.component));
       await until(() => document.body.textContent.includes(page.text), `Missing data: ${page.text}`);
-      assert(Boolean(button('Edit')) === writable, `${page.text} edit visibility incorrect for ${JSON.stringify(state)}`);
-      if (page.deleteButton) assert(Boolean(button('Delete')) === writable, `${page.text} delete visibility incorrect`);
+      assert(Boolean(button('Edit')) === canShowActions, `${page.text} edit visibility incorrect for ${JSON.stringify(state)}`);
+      if (page.deleteButton) assert(Boolean(button('Delete')) === canShowActions, `${page.text} delete visibility incorrect`);
       if (page.certificate) assert(Boolean(button('View Certificate')), 'Certificate viewing disappeared');
       assert(window.writes === 0, 'Initial page load wrote data');
+      if (state.refreshing) {
+        button('Edit').click();
+        if (page.deleteButton) button('Delete').click();
+        await wait(50);
+        assert(!button('Save') && !button('Cancel') && window.writes === 0, 'Actions started during verification');
+      }
       if (writable) {
         if (page.deleteButton) {
           button('Delete').click();

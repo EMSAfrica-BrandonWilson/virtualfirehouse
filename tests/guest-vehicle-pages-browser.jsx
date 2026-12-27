@@ -20,7 +20,8 @@ async function run() {
     { role: 'guest' }, { role: 'pending' }, { role: null, loading: true },
     { role: 'user', error: 'verification failed' }, { role: 'user', refreshing: true }, { role: 'user' }
   ]) {
-    const writable = state.role === 'user' && !state.error && !state.refreshing;
+    const writable = state.role === 'user' && !state.error;
+    const canWrite = writable && !state.refreshing;
     window.roleState = { loading: false, refreshing: false, error: null, ...state };
     window.page = 'station';
     window.writes = 0;
@@ -31,12 +32,23 @@ async function run() {
     const selects = [...document.querySelectorAll('tbody select')];
     assert(selects.length === 3 && selects.every(select => select.disabled !== writable), `Station controls incorrect for ${JSON.stringify(state)}`);
     assert(hasButton('All Changes Saved') === writable, 'Station save visibility incorrect');
-    assert(writable ? window.writes > 0 : window.writes === 0, 'Station auto-copy permissions incorrect');
-    if (writable) {
+    assert(canWrite ? window.writes > 0 : window.writes === 0, 'Station auto-copy permissions incorrect');
+    if (canWrite) {
       selects[0].value = 'In Service';
       selects[0].dispatchEvent(new Event('change', { bubbles: true }));
       await until(() => hasButton('Save All Changes'), 'Station edit not enabled');
       const writesBeforeSave = window.writes;
+      window.roleState = { role: 'user', loading: false, refreshing: true, error: null };
+      root.render(React.createElement(VehicleStationAssignment));
+      await wait(100);
+      assert(hasButton('Save All Changes') && selects[0].value === 'In Service', 'Role refresh lost the station assignment draft');
+      buttons().find(button => button.textContent.includes('Save All Changes')).click();
+      await wait(100);
+      assert(window.writes === writesBeforeSave, 'Station assignment saved during role verification');
+      window.roleState = { role: 'user', loading: false, refreshing: false, error: null };
+      root.render(React.createElement(VehicleStationAssignment));
+      await wait(100);
+      assert(hasButton('Save All Changes') && selects[0].value === 'In Service', 'Station assignment draft did not survive role verification');
       buttons().find(button => button.textContent.includes('Save All Changes')).click();
       await until(() => window.writes > writesBeforeSave, 'Station save did not write');
       window.roleState = { role: 'guest', loading: false, refreshing: false, error: null };
@@ -55,10 +67,11 @@ async function run() {
     buttons().find(button => button.textContent.includes('Previous Day')).click();
     await until(() => document.body.textContent.includes('Previous maintenance'), 'Historical fallback not shown');
     await wait(100);
-    assert(hasButton('Edit Record') === writable && !hasButton('Create Daily Record'), 'Out-of-service record state incorrect');
+    assert(hasButton('Edit Record') === canWrite, 'Out-of-service record state incorrect');
+    assert(hasButton('Create Daily Record') === (writable && !canWrite), 'Unexpected daily-record control');
     assert(hasButton('Edit') === writable, 'Out-of-service edit visibility incorrect');
-    assert(writable ? window.writes > 0 : window.writes === 0, 'Out-of-service auto-copy permissions incorrect');
-    if (writable) {
+    assert(canWrite ? window.writes > 0 : window.writes === 0, 'Out-of-service auto-copy permissions incorrect');
+    if (canWrite) {
       buttons().find(button => button.textContent === 'Edit').click();
       await until(() => hasButton('Update'), 'Out-of-service edit did not open');
       window.roleState = { role: 'guest', loading: false, refreshing: false, error: null };

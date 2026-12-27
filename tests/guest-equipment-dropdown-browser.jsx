@@ -35,7 +35,7 @@ async function run() {
       { role: 'guest' }, { role: 'pending' }, { role: null, loading: true },
       { role: 'user', error: 'verification failed' }, { role: 'user', refreshing: true }, { role: 'user' }
     ]) {
-      const writable = state.role === 'user' && !state.error && !state.refreshing;
+      const writable = state.role === 'user' && !state.error;
       window.roleState = { loading: false, refreshing: false, error: null, ...state };
       window.admin = false;
       window.writes = 0;
@@ -52,7 +52,7 @@ async function run() {
       }
       if (page.bulk) assert(Boolean(button('Delete Selected')) === writable, 'Bulk delete visibility incorrect');
       assert(window.writes === 0, 'Initial page load wrote data');
-      if (writable) {
+      if (writable && !state.refreshing) {
         button(page.list ? 'Delete' : 'Edit').click();
         await until(() => Boolean(button('Cancel')), 'Mutation UI did not open');
         window.roleState = { role: 'guest', loading: false, refreshing: false, error: null };

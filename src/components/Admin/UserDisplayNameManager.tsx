@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { DevExpressButton } from '../DevExpressStyles';
 import styled from 'styled-components';
 import { formatDateOnly } from '../../lib/utils';
+import { supabase } from '../../lib/supabase';
 
 const AdminContainer = styled.div`
   padding: 20px;
@@ -254,24 +255,30 @@ export const UserDisplayNameManager: React.FC = () => {
       setError('');
       setSuccess('');
       setLoading(true);
-      
-      const response = await fetch(`https://yhrecxzygcapozirquzw.supabase.co/functions/v1/admin-delete-all-users`, {
+
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw new Error(`Unable to verify your session: ${sessionError.message}`);
+      if (!session?.access_token) throw new Error('No active session. Please sign in again.');
+
+      const { data: result, error: invokeError } = await supabase.functions.invoke('admin-delete-all-users', {
         method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          confirm_deletion: 'DELETE_ALL_USERS_CONFIRMED'
-        })
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body: { confirm_deletion: 'DELETE_ALL_USERS_CONFIRMED' }
       });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error?.message || 'Failed to delete all users');
+      if (invokeError) {
+        let message = invokeError.message || 'Failed to delete all users';
+        if (invokeError.context instanceof Response) {
+          try {
+            const errorData = await invokeError.context.clone().json();
+            message = errorData?.error?.message || errorData?.message || message;
+          } catch {
+            // Some gateway errors do not return JSON.
+          }
+        }
+        throw new Error(message);
       }
+      if (result?.error) throw new Error(result.error.message || 'Failed to delete all users');
 
-      const result = await response.json();
-      
       // Clear local users list
       setUsers([]);
       

@@ -14,7 +14,10 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-        const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+        const rawKeys = Deno.env.get('SUPABASE_SECRET_KEYS');
+        const keys: unknown = rawKeys ? JSON.parse(rawKeys) : null;
+        const serviceRoleKey = keys && typeof keys === 'object' && 'default' in keys && typeof keys.default === 'string'
+            ? keys.default : '';
         const supabaseUrl = Deno.env.get('SUPABASE_URL');
 
         if (!serviceRoleKey || !supabaseUrl) {
@@ -34,7 +37,6 @@ Deno.serve(async (req: Request) => {
             // Get all equipment with dropdown names
             const equipmentResponse = await fetch(`${supabaseUrl}/rest/v1/equipment?select=*&order=created_at.desc`, {
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -50,25 +52,21 @@ Deno.serve(async (req: Request) => {
             const [equipmentTypesRes, modelMakesRes, manufacturersRes, locationDepartmentsRes] = await Promise.all([
                 fetch(`${supabaseUrl}/rest/v1/equipment_types?select=*&eq.active.true&order=name`, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey
                     }
                 }),
                 fetch(`${supabaseUrl}/rest/v1/model_makes?select=*&eq.active.true&order=name`, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey
                     }
                 }),
                 fetch(`${supabaseUrl}/rest/v1/manufacturers?select=*&eq.active.true&order=name`, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey
                     }
                 }),
                 fetch(`${supabaseUrl}/rest/v1/location_departments?select=*&eq.active.true&order=name`, {
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey
                     }
                 })
@@ -126,7 +124,6 @@ Deno.serve(async (req: Request) => {
                 if (equipmentData.serial_number) {
                     const checkResponse = await fetch(`${supabaseUrl}/rest/v1/equipment?select=id&serial_number=eq.${encodeURIComponent(equipmentData.serial_number)}`, {
                         headers: {
-                            'Authorization': `Bearer ${serviceRoleKey}`,
                             'apikey': serviceRoleKey
                         }
                     });
@@ -153,7 +150,6 @@ Deno.serve(async (req: Request) => {
                 const createResponse = await fetch(`${supabaseUrl}/rest/v1/equipment`, {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey,
                         'Content-Type': 'application/json',
                         'Prefer': 'return=representation'
@@ -197,7 +193,6 @@ Deno.serve(async (req: Request) => {
                 if (equipmentData.serial_number) {
                     const checkResponse = await fetch(`${supabaseUrl}/rest/v1/equipment?select=id&serial_number=eq.${encodeURIComponent(equipmentData.serial_number)}&id=neq.${equipmentId}`, {
                         headers: {
-                            'Authorization': `Bearer ${serviceRoleKey}`,
                             'apikey': serviceRoleKey
                         }
                     });
@@ -224,7 +219,6 @@ Deno.serve(async (req: Request) => {
                 const updateResponse = await fetch(`${supabaseUrl}/rest/v1/equipment?id=eq.${equipmentId}`, {
                     method: 'PATCH',
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey,
                         'Content-Type': 'application/json',
                         'Prefer': 'return=representation'
@@ -262,7 +256,6 @@ Deno.serve(async (req: Request) => {
                 const deleteResponse = await fetch(`${supabaseUrl}/rest/v1/equipment?id=eq.${equipmentId}`, {
                     method: 'DELETE',
                     headers: {
-                        'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey
                     }
                 });

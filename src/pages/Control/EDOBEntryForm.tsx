@@ -245,9 +245,12 @@ export const EDOBEntryForm: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showIncidentTypeModal, setShowIncidentTypeModal] = useState(false);
   const incidentTypeRef = useRef<HTMLSelectElement>(null);
+  const initializedForUser = useRef<string | null>(null);
 
   // Auto-populate form fields for logged-in users and set current local date/time
   useEffect(() => {
+    if (!user || !userProfile || userProfile.user_id !== user.id || initializedForUser.current === user.id) return;
+    initializedForUser.current = user.id;
     // Get local date and time components directly (no UTC conversion)
     const now = new Date();
     const currentDate = now.getFullYear() + '-' + 
@@ -257,15 +260,13 @@ export const EDOBEntryForm: React.FC = () => {
                        String(now.getMinutes()).padStart(2, '0') + ':' + 
                        String(now.getSeconds()).padStart(2, '0'); // HH:MM:SS
     
-    if (user && userProfile) {
-      setFormData(prev => ({
-        ...prev,
-        incident_date: currentDate,
-        incident_time: currentTime,
-        reported_by: userProfile.display_name || userProfile.full_name || '',
-        reported_by_email: userProfile.email || user.email || '',
-      }));
-    }
+    setFormData(prev => ({
+      ...prev,
+      incident_date: currentDate,
+      incident_time: currentTime,
+      reported_by: userProfile.display_name || userProfile.full_name || '',
+      reported_by_email: userProfile.email || user.email || '',
+    }));
   }, [user, userProfile]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {

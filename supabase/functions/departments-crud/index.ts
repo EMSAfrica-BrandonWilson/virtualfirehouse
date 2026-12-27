@@ -16,27 +16,35 @@ Deno.serve(async (req: Request) => {
     try {
         const url = new URL(req.url);
         const method = req.method;
-        const requestData = method !== 'GET' ? await req.json() : null;
-
-        const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+        const rawKeys = Deno.env.get('SUPABASE_SECRET_KEYS');
+        const keys: unknown = rawKeys ? JSON.parse(rawKeys) : null;
+        const serviceRoleKey = keys && typeof keys === 'object' && 'default' in keys && typeof keys.default === 'string'
+            ? keys.default : '';
         const supabaseUrl = Deno.env.get('SUPABASE_URL');
 
         if (!serviceRoleKey || !supabaseUrl) {
-            throw new Error('Supabase configuration missing');
+            return new Response(JSON.stringify({ error: 'Unable to verify user permissions.' }), {
+                status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+            });
         }
         const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, method === 'GET' ? 'read' : 'write');
         if ('message' in access) return new Response(JSON.stringify({ error: access.message }), {
             status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
+        if (method === 'DELETE' && access.role !== 'administrator' && access.role !== 'system_admin') {
+            return new Response(JSON.stringify({ error: 'Administrator access is required.' }), {
+                status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+            });
+        }
+        const requestData = method !== 'GET' ? await req.json() : null;
 
         // Handle GET request - list departments
         if (method === 'GET') {
             console.log('Fetching all departments');
-            
-            const listResponse = await fetch(`${supabaseUrl}/rest/v1/emergency_departments?order=created_at.desc`, {
+            const projection = access.role === 'guest' ? 'select=id,dept_name,dept_city&' : '';
+            const listResponse = await fetch(`${supabaseUrl}/rest/v1/02_admin_register_fd1_departments?${projection}order=created_at.desc`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -110,7 +118,7 @@ Deno.serve(async (req: Request) => {
                     const uploadResponse = await fetch(`${supabaseUrl}/storage/v1/object/department-images/${uniqueFileName}`, {
                         method: 'POST',
                         headers: {
-                            'Authorization': `Bearer ${serviceRoleKey}`,
+                            'apikey': serviceRoleKey,
                             'Content-Type': mimeType,
                             'x-upsert': 'true'
                         },
@@ -154,12 +162,9 @@ Deno.serve(async (req: Request) => {
                 updateData.dept_picture_url = pictureUrl;
             }
 
-            console.log('Updating department with data:', updateData);
-
-            const updateResponse = await fetch(`${supabaseUrl}/rest/v1/emergency_departments?id=eq.${departmentId}`, {
+            const updateResponse = await fetch(`${supabaseUrl}/rest/v1/02_admin_register_fd1_departments?id=eq.${departmentId}`, {
                 method: 'PATCH',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json',
                     'Prefer': 'return=representation'
@@ -173,7 +178,6 @@ Deno.serve(async (req: Request) => {
             }
 
             const updatedDepartment = await updateResponse.json();
-            console.log('Department updated successfully:', updatedDepartment[0]);
 
             return new Response(JSON.stringify({
                 data: {
@@ -197,10 +201,9 @@ Deno.serve(async (req: Request) => {
             console.log('Deleting department with ID:', departmentId);
 
             // First, get the department to check if it has an image to delete
-            const getDeptResponse = await fetch(`${supabaseUrl}/rest/v1/emergency_departments?id=eq.${departmentId}`, {
+            const getDeptResponse = await fetch(`${supabaseUrl}/rest/v1/02_admin_register_fd1_departments?id=eq.${departmentId}`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -218,7 +221,7 @@ Deno.serve(async (req: Request) => {
                             await fetch(`${supabaseUrl}/storage/v1/object/department-images/${fileName}`, {
                                 method: 'DELETE',
                                 headers: {
-                                    'Authorization': `Bearer ${serviceRoleKey}`
+                                    'apikey': serviceRoleKey
                                 }
                             });
                         }
@@ -229,10 +232,9 @@ Deno.serve(async (req: Request) => {
             }
 
             // Delete the department record
-            const deleteResponse = await fetch(`${supabaseUrl}/rest/v1/emergency_departments?id=eq.${departmentId}`, {
+            const deleteResponse = await fetch(`${supabaseUrl}/rest/v1/02_admin_register_fd1_departments?id=eq.${departmentId}`, {
                 method: 'DELETE',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }
@@ -265,7 +267,7 @@ Deno.serve(async (req: Request) => {
 
             console.log('Checking for duplicate department name:', deptName, 'excluding ID:', excludeId);
 
-            let queryUrl = `${supabaseUrl}/rest/v1/emergency_departments?dept_name=eq.${encodeURIComponent(deptName)}`;
+            let queryUrl = `${supabaseUrl}/rest/v1/02_admin_register_fd1_departments?dept_name=eq.${encodeURIComponent(deptName)}`;
             
             // If we're editing, exclude the current record from duplicate check
             if (excludeId) {
@@ -275,7 +277,6 @@ Deno.serve(async (req: Request) => {
             const duplicateCheckResponse = await fetch(queryUrl, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${serviceRoleKey}`,
                     'apikey': serviceRoleKey,
                     'Content-Type': 'application/json'
                 }

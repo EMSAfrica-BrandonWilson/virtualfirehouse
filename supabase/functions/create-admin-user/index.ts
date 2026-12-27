@@ -15,7 +15,15 @@ Deno.serve(async (req: Request) => {
             headers: corsHeaders
         });
     }
-  
+
+    const access = await checkRequestAccess(req, Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', 'write');
+    if ('message' in access) return new Response(JSON.stringify({ error: { message: access.message } }), {
+      status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+    if (access.role !== 'system_admin') return new Response(JSON.stringify({ error: { message: 'System administrator access is required.' } }), {
+      status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+
     try {
       // Get parameters from request body
       const requestBody = await req.json();
@@ -42,14 +50,6 @@ Deno.serve(async (req: Request) => {
           status: 500,
         });
       }
-  
-      const access = await checkRequestAccess(req, supabaseUrl, serviceRoleKey, 'write');
-      if ('message' in access) return new Response(JSON.stringify({ error: { message: access.message } }), {
-        status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
-      if (access.role !== 'system_admin') return new Response(JSON.stringify({ error: { message: 'System administrator access is required.' } }), {
-        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
 
       // Generate user ID
       const userId = crypto.randomUUID();
