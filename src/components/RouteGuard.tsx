@@ -10,7 +10,7 @@ interface RouteGuardProps {
 
 export const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
   const { user, signOut } = useAuth();
-  const { role, loading, refreshing, error } = useAccountRole();
+  const { role, loading, refreshing, error, refresh } = useAccountRole();
   const [signOutError, setSignOutError] = useState('');
   const location = useLocation();
   const protectedPaths = ['/admin', '/control', '/operations', '/fire-safety', '/maintenance', '/training', '/account'];
@@ -18,6 +18,7 @@ export const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
   if (loading) return <p role="status">Checking access...</p>;
   if (user && error) return <div role="alert">
     <p>Unable to verify your account access: {error}</p>
+    <button type="button" onClick={() => void refresh()}>Try again</button>
     <button type="button" onClick={() => signOut().catch(() => setSignOutError('Unable to sign out. Please try again.'))}>Sign out</button>
     {signOutError && <p>{signOutError}</p>}
   </div>;

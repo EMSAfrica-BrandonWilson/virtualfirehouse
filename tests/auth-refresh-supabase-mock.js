@@ -5,6 +5,7 @@ let holdProfiles = false;
 let holdRoles = false;
 let role = 'system_admin';
 let roleError = false;
+let lastRoleSignal;
 const pendingProfiles = [];
 const pendingRoles = [];
 
@@ -27,6 +28,7 @@ const client = {
     const query = {
       select() { return this; },
       eq() { return this; },
+      abortSignal(signal) { if (table === 'user_roles') lastRoleSignal = signal; return this; },
       order() { return this; },
       limit() {
         if (table === 'profiles') {
@@ -58,6 +60,7 @@ export const mockAuth = {
     request.resolve(roleResult(nextRole, hasError));
   },
   pendingRoleCount() { return pendingRoles.length; },
+  roleRequestAborted() { return lastRoleSignal?.aborted === true; },
   setRole(nextRole) { role = nextRole; roleError = false; },
   failRoles() { roleError = true; holdRoles = false; pendingRoles.splice(0).forEach(request => request.resolve(roleResult())); },
   emit(event, id, token) {

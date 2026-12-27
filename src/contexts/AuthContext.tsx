@@ -153,6 +153,8 @@ type AccountRoleState = {
 const isAccountRole = (role: unknown): role is AccountRole =>
   role === 'pending' || role === 'guest' || role === 'user' || role === 'administrator' || role === 'system_admin';
 
+const roleVerificationTimeoutMs = 12_000;
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -324,10 +326,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
       error: null,
       checking: true,
     }));
+    const controller = new AbortController();
+    let timeoutId: number | undefined;
     try {
       if (isSupabaseFallback) throw new Error('Database connection is not configured.');
-      const { data, error } = await getSupabaseClient().from('user_roles')
-        .select('role_name').eq('user_id', userId);
+      const query = getSupabaseClient().from('user_roles')
+        .select('role_name').eq('user_id', userId).abortSignal(controller.signal);
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => {
+          controller.abort();
+          reject(new Error('Access verification timed out. Check your connection and try again.'));
+        }, roleVerificationTimeoutMs);
+      });
+      const { data, error } = await Promise.race([query, timeout]);
       if (error) throw new Error(error.message);
       if (!data || data.length > 1) throw new Error('Your account role could not be verified.');
       const role: unknown = data.length ? data[0].role_name : 'user';
@@ -347,6 +358,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           checking: false,
         });
       }
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     }
   }, []);
 

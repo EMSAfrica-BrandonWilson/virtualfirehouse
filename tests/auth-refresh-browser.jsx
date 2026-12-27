@@ -129,6 +129,23 @@ async function run() {
   mockAuth.setRole('system_admin');
   window.dispatchEvent(new Event('focus'));
   await until(() => document.getElementById('admin'), 'Administrator access was not restored after verification failure');
+
+  const originalSetTimeout = window.setTimeout;
+  window.setTimeout = (callback, delay, ...args) => originalSetTimeout(callback, delay === 12_000 ? 50 : delay, ...args);
+  mockAuth.holdRoleRequests();
+  window.dispatchEvent(new Event('focus'));
+  await until(() => document.body.textContent.includes('Access verification timed out.'), 'Hung verification did not time out');
+  assert(mockAuth.roleRequestAborted(), 'Timed-out role request was not aborted');
+  assert(!document.getElementById('guarded'), 'Protected content remained visible after verification timed out');
+  const retryButton = [...document.querySelectorAll('button')].find(item => item.textContent === 'Try again');
+  assert(retryButton, 'Access verification retry button was missing');
+  mockAuth.releaseRoles(true);
+  await wait(100);
+  assert(!document.getElementById('guarded'), 'Late role response restored access after timeout');
+  retryButton.click();
+  await until(() => document.getElementById('guarded'), 'Retry did not restore access');
+  window.setTimeout = originalSetTimeout;
+
   mockAuth.hold();
   mockAuth.emit('TOKEN_REFRESHED', 'first', 'token-4');
   mockAuth.releaseRoles(true);
