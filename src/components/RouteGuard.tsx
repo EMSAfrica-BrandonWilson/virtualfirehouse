@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useAccountRole } from '../hooks/useAccountRole';
 import { canGuestUserVisit, canPendingUserVisit } from '../lib/accountAccess';
+import { RecheckingContent } from './RecheckingContent';
 
 interface RouteGuardProps {
   children: React.ReactNode;
@@ -32,7 +33,7 @@ export const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
     return <Navigate to="/access-denied" replace />;
   }
   return <>
-    <div hidden={refreshing} aria-hidden={refreshing ? 'true' : undefined}>{children}</div>
-    {refreshing && <p role="status">Rechecking access...</p>}
+    <RecheckingContent checking={refreshing}>{children}</RecheckingContent>
+    {refreshing && <p className="access-recheck-status" role="status">Rechecking access...</p>}
   </>;
 };

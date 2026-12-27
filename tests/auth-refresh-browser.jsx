@@ -7,6 +7,7 @@ import { RouteGuard } from '../src/components/RouteGuard';
 import { SystemAdminRoute } from '../src/components/SystemAdminRoute';
 import { useAccountRole } from '../src/hooks/useAccountRole';
 import { mockAuth } from './auth-refresh-supabase-mock';
+import '../src/index.css';
 
 function Form({ id }) {
   const [value, setValue] = useState('');
@@ -41,33 +42,66 @@ async function run() {
       React.createElement(RoleStatus),
       React.createElement(ProtectedRoute, null, React.createElement(Form, { id: 'protected' })),
       React.createElement(MemoryRouter, { initialEntries: ['/home'] },
-        React.createElement(RouteGuard, null, React.createElement(Form, { id: 'guarded' }))),
+        React.createElement(RouteGuard, null, React.createElement('div', { style: { height: '100vh' } }, React.createElement(Form, { id: 'guarded' })))),
+      React.createElement(MemoryRouter, { initialEntries: ['/'] },
+        React.createElement(RouteGuard, null, React.createElement(Form, { id: 'home' }))),
       React.createElement(SystemAdminRoute, null, React.createElement(Form, { id: 'admin' }))
     )
   );
-  await until(() => document.getElementById('protected') && document.getElementById('guarded') && document.getElementById('admin'), 'Initial forms did not load');
+  await until(() => document.getElementById('protected') && document.getElementById('guarded') && document.getElementById('home') && document.getElementById('admin'), 'Initial forms did not load');
   assert(sessionStorage.getItem('pdf_unverified_document') === null, 'Initial role verification retained an unowned cached PDF');
   const protectedInput = document.getElementById('protected');
   const guardedInput = document.getElementById('guarded');
+  const homeInput = document.getElementById('home');
   const adminInput = document.getElementById('admin');
   type(protectedInput, 'unfinished protected form');
   type(guardedInput, 'unfinished route-guard form');
+  type(homeInput, 'home content');
   type(adminInput, 'unfinished administrator form');
   await wait(50);
+  const dialog = document.createElement('dialog');
+  const dialogButton = document.createElement('button');
+  dialogButton.textContent = 'Dialog action';
+  dialog.appendChild(dialogButton);
+  guardedInput.parentElement.appendChild(dialog);
+  dialog.showModal();
+  const initialScrollHeight = document.documentElement.scrollHeight;
+  const initialWidth = document.documentElement.clientWidth;
+  const initialPageWidth = guardedInput.parentElement.getBoundingClientRect().width;
 
   mockAuth.hold();
   mockAuth.emit('TOKEN_REFRESHED', 'first', 'token-2');
   await wait(400);
+  assert(document.documentElement.scrollHeight === initialScrollHeight, 'Recheck changed page height and can cause scrollbar flicker');
+  assert(document.documentElement.clientWidth === initialWidth && guardedInput.parentElement.getBoundingClientRect().width === initialPageWidth, 'Recheck changed page width');
   assert(document.getElementById('protected') === protectedInput, 'Background profile refresh unmounted the protected form');
   assert(protectedInput.value === 'unfinished protected form', 'Protected form data was lost');
   assert(document.getElementById('guarded') === guardedInput, 'Token refresh unmounted the RouteGuard form');
   assert(guardedInput.value === 'unfinished route-guard form', 'RouteGuard form data was lost during token refresh');
-  assert(guardedInput.closest('[hidden]'), 'RouteGuard children are accessible while token role verification is pending');
+  assert(!guardedInput.closest('[hidden]') && guardedInput.getClientRects().length > 0 && guardedInput.closest('[inert]'), 'Guarded page must remain visible and inert during verification');
+  assert(dialog.hasAttribute('inert'), 'Open modal dialog was not made inert during verification');
+  dialogButton.blur();
+  dialogButton.focus();
+  assert(document.activeElement !== dialogButton, 'Modal dialog accepted focus while verification was pending');
+  const dialogRect = dialogButton.getBoundingClientRect();
+  assert(document.elementFromPoint(dialogRect.left + dialogRect.width / 2, dialogRect.top + dialogRect.height / 2) !== dialogButton, 'Modal dialog accepted pointer targeting during verification');
+  assert(document.getElementById('home') === homeInput && !homeInput.closest('[hidden]'), 'Home page disappeared during token verification');
+  assert(homeInput.getClientRects().length > 0 && homeInput.closest('[inert]'), 'Home page must remain visible and inert during verification');
+  homeInput.focus();
+  assert(document.activeElement !== homeInput, 'Home page accepted focus while verification was pending');
   assert(document.getElementById('admin') === adminInput, 'Token refresh unmounted the administrator form');
-  assert(adminInput.closest('[hidden]'), 'Administrator form is accessible while permissions are pending');
+  assert(!adminInput.closest('[hidden]') && adminInput.getClientRects().length > 0 && adminInput.closest('[inert]'), 'Administrator page must remain visible and inert during verification');
+  adminInput.focus();
+  assert(document.activeElement !== adminInput, 'Administrator page accepted focus while verification was pending');
   mockAuth.releaseProfiles();
   mockAuth.releaseRoles(true);
-  await until(() => !adminInput.closest('[hidden]'), 'Administrator access was not restored');
+  await until(() => !adminInput.closest('[inert]') && !homeInput.closest('[inert]') && !dialog.hasAttribute('inert'), 'Access was not restored');
+  dialogButton.focus();
+  assert(document.activeElement === dialogButton, 'Modal dialog did not restore interaction');
+  dialog.close();
+  dialog.remove();
+  homeInput.focus();
+  assert(document.activeElement === homeInput && homeInput.value === 'home content', 'Home page did not restore interaction and state');
   assert(adminInput.value === 'unfinished administrator form', 'Administrator form data was lost');
 
   mockAuth.hold();
@@ -75,9 +109,10 @@ async function run() {
   await until(() => mockAuth.pendingRoleCount() === 1, 'RouteGuard role recheck did not start');
   assert(document.getElementById('guarded') === guardedInput, 'Role recheck unmounted the RouteGuard form');
   assert(guardedInput.value === 'unfinished route-guard form', 'RouteGuard form state changed during role recheck');
-  assert(guardedInput.closest('[hidden]'), 'RouteGuard children are accessible during role recheck');
+  assert(!guardedInput.closest('[hidden]') && guardedInput.closest('[inert]'), 'Guarded page disappeared or remained interactive during role recheck');
+  assert(!homeInput.closest('[hidden]') && homeInput.closest('[inert]'), 'Home page disappeared or remained interactive during a role recheck');
   mockAuth.releaseRoles(true);
-  await until(() => !guardedInput.closest('[hidden]'), 'RouteGuard did not restore content after role recheck');
+  await until(() => !guardedInput.closest('[inert]') && !homeInput.closest('[inert]'), 'RouteGuard did not restore content after role recheck');
   assert(document.getElementById('guarded') === guardedInput, 'Role recheck remounted the RouteGuard form');
 
   mockAuth.hold();
@@ -112,7 +147,7 @@ async function run() {
   window.dispatchEvent(new Event('focus'));
   await until(() => mockAuth.pendingRoleCount() === 2, 'Second overlapping role check did not start');
   mockAuth.resolveRoleRequest(1, 'system_admin');
-  await until(() => !refreshedAdminInput.closest('[hidden]'), 'Latest role verification did not restore administrator access');
+  await until(() => !refreshedAdminInput.closest('[inert]'), 'Latest role verification did not restore administrator access');
   mockAuth.resolveRoleRequest(0, 'pending');
   await wait(100);
   assert(document.getElementById('role-status').textContent === 'system_admin', 'Stale role response overwrote the latest verification');
@@ -121,9 +156,10 @@ async function run() {
   window.dispatchEvent(new Event('focus'));
   await wait(100);
   assert(document.getElementById('admin') === refreshedAdminInput, 'Role revalidation unmounted the administrator form');
-  assert(refreshedAdminInput.closest('[hidden]'), 'Administrator form remained accessible during revalidation');
+  assert(!refreshedAdminInput.closest('[hidden]') && refreshedAdminInput.closest('[inert]'), 'Administrator page disappeared or remained interactive during revalidation');
   mockAuth.failRoles();
   await until(() => !document.getElementById('admin'), 'Failed role verification did not fail closed');
+  assert(!document.getElementById('home'), 'Home page remained mounted after failed verification');
   assert(document.getElementById('role-status').textContent === 'error', 'Role verification error was not exposed');
 
   mockAuth.setRole('system_admin');

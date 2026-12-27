@@ -99,6 +99,26 @@ button {
   border: 0;
 }
 
+.access-recheck-status {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  z-index: 10000;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #1177BB;
+  border-radius: 4px;
+  background: #fff;
+  color: #222;
+  pointer-events: none;
+  opacity: 0;
+  animation: show-access-recheck 0s 750ms forwards;
+}
+
+@keyframes show-access-recheck {
+  to { opacity: 1; }
+}
+
 .clearfix::after {
   content: "";
   display: table;
