@@ -10,6 +10,7 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { setupVFHStandardPDF } from '../../../utils/pdfReportHelper';
 import { TWO_DAY_TWO_NIGHT_48_OFF, shiftTimes, twoDayTwoNightAssignments } from './twoDayTwoNightSchedule';
+import { FOUR_DAY_FOUR_NIGHT_96_OFF, fourDayFourNightAssignments, validFourShiftRotation } from './fourDayFourNightSchedule';
 
 // Compute accessible text color (black/white) based on background color
 const getContrastColor = (bg: string): string => {
@@ -521,6 +522,7 @@ export function ShiftSystems() {
     number_of_shifts: number;
     start_date: string;
     start_time: string | null;
+    duration_hours: number | null;
     shift_names: string[];
     rotation_order: number[];
     shift_colors: string[];
@@ -822,7 +824,7 @@ export function ShiftSystems() {
     try {
       const { data, error: defErr } = await supabase
         .from('02_admin_shift_system_definitions')
-        .select('system_name, number_of_shifts, start_date, start_time, shift_names, rotation_order, shift_colors, active')
+        .select('system_name, number_of_shifts, start_date, start_time, duration_hours, shift_names, rotation_order, shift_colors, active')
         .eq('active', true)
         .order('system_name', { ascending: true })
         .limit(1);
@@ -854,6 +856,12 @@ export function ShiftSystems() {
 
       if (systemName === TWO_DAY_TWO_NIGHT_48_OFF && (count !== 3 || new Set(rotationOrder).size !== 3 || !startTime || !shiftTimes(startTime))) {
         setError('The two-day, two-night schedule requires three distinct shifts and a valid start time.');
+        useDefinitionRef.current = false;
+        setUseDefinition(false);
+        return false;
+      }
+      if (systemName === FOUR_DAY_FOUR_NIGHT_96_OFF && (!validFourShiftRotation(count, rotationOrder, shiftNames, shiftColors) || !startTime || !shiftTimes(startTime) || row.duration_hours !== 12)) {
+        setError('The four-day, four-night schedule requires four distinct shifts, a valid start time and a 12-hour duration.');
         useDefinitionRef.current = false;
         setUseDefinition(false);
         return false;
@@ -902,7 +910,7 @@ export function ShiftSystems() {
       setDefinitionsError('');
       const { data, error: defErr } = await supabase
         .from('02_admin_shift_system_definitions')
-        .select('system_name, number_of_shifts, start_date, start_time, shift_names, rotation_order, shift_colors, active')
+        .select('system_name, number_of_shifts, start_date, start_time, duration_hours, shift_names, rotation_order, shift_colors, active')
         .order('system_name', { ascending: true });
 
       if (defErr) throw defErr;
@@ -919,7 +927,7 @@ export function ShiftSystems() {
   }, []);
 
   const applyDefinitionRow = useCallback((row: ShiftSystemDefinitionRow) => {
-    const { system_name, number_of_shifts, start_date, start_time, rotation_order, shift_names, shift_colors } = row;
+    const { system_name, number_of_shifts, start_date, start_time, duration_hours, rotation_order, shift_names, shift_colors } = row;
     if (!start_date || !rotation_order || !shift_names || !shift_colors || !number_of_shifts || number_of_shifts < 1) {
       useDefinitionRef.current = false;
       setUseDefinition(false);
@@ -928,6 +936,13 @@ export function ShiftSystems() {
     }
     if (system_name === TWO_DAY_TWO_NIGHT_48_OFF && (number_of_shifts !== 3 || new Set(rotation_order).size !== 3 || !start_time || !shiftTimes(start_time))) {
       setError('The two-day, two-night schedule requires three distinct shifts and a valid start time.');
+      useDefinitionRef.current = false;
+      setUseDefinition(false);
+      setDefinitionName(null);
+      return;
+    }
+    if (system_name === FOUR_DAY_FOUR_NIGHT_96_OFF && (!validFourShiftRotation(number_of_shifts, rotation_order, shift_names, shift_colors) || !start_time || !shiftTimes(start_time) || duration_hours !== 12)) {
+      setError('The four-day, four-night schedule requires four distinct shifts, a valid start time and a 12-hour duration.');
       useDefinitionRef.current = false;
       setUseDefinition(false);
       setDefinitionName(null);
@@ -1103,10 +1118,12 @@ export function ShiftSystems() {
       ? workingDaysBetweenLocal(date, patternStartDate)
       : daysBetweenLocal(date, patternStartDate);
 
-    if (useDefinition && definitionName === TWO_DAY_TWO_NIGHT_48_OFF) {
+    if (useDefinition && (definitionName === TWO_DAY_TWO_NIGHT_48_OFF || definitionName === FOUR_DAY_FOUR_NIGHT_96_OFF)) {
       const times = shiftTimes(uniqueShifts[0].start_time || '');
-      if (!times || uniqueShifts.length !== 3) return [];
-      const assignments = twoDayTwoNightAssignments(daysDiff);
+      const isFourCrew = definitionName === FOUR_DAY_FOUR_NIGHT_96_OFF;
+      if (!times || uniqueShifts.length !== (isFourCrew ? 4 : 3)) return [];
+      const civilDays = (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(patternStartDate.getFullYear(), patternStartDate.getMonth(), patternStartDate.getDate())) / 86400000;
+      const assignments = isFourCrew ? fourDayFourNightAssignments(civilDays) : twoDayTwoNightAssignments(daysDiff);
       return ([['Day', assignments.day, times.day, times.night], ['Night', assignments.night, times.night, times.day]] as const).map(([label, index, start, end]) => ({
         ...uniqueShifts[index],
         id: index * 100 + (label === 'Day' ? 0 : 1),

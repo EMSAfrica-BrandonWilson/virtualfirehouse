@@ -11,8 +11,8 @@ import { createServer, normalizePath } from 'vite';
 const exec = promisify(execFile);
 const browser = [process.env.BROWSER_PATH, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(path => path && existsSync(path));
 
-test('displays the selectable six-day calendar with the correct crews and times', { skip: !browser, timeout: 90000 }, async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'virtualfirehouse-six-day-test-'));
+async function verifyCalendar(path, script) {
+  const workspace = await mkdtemp(join(tmpdir(), 'virtualfirehouse-shift-calendar-test-'));
   const mockPath = normalizePath(resolve('tests', 'two-day-shift-calendar-mock.js'));
   const server = await createServer({
     configFile: false,
@@ -42,9 +42,9 @@ test('displays the selectable six-day calendar with the correct crews and times'
         if (id === '\0six-day-helper') return 'export const setupVFHStandardPDF = () => {};';
       },
       configureServer(vite) {
-        vite.middlewares.use('/__six-day-test', (_request, response) => {
+        vite.middlewares.use(path, (_request, response) => {
           response.setHeader('Content-Type', 'text/html');
-          response.end('<!doctype html><html><body><div id="root"></div><script type="module" src="/tests/two-day-shift-calendar-browser.jsx"></script></body></html>');
+          response.end(`<!doctype html><html><body><div id="root"></div><script type="module" src="/tests/${script}"></script></body></html>`);
         });
       }
     }]
@@ -55,11 +55,19 @@ test('displays the selectable six-day calendar with the correct crews and times'
     const { stdout } = await exec(browser, [
       '--headless', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-extensions', '--window-size=1600,900',
       `--user-data-dir=${join(workspace, 'browser')}`, '--virtual-time-budget=20000', '--dump-dom',
-      `http://127.0.0.1:${address.port}/__six-day-test`
+      `http://127.0.0.1:${address.port}${path}`
     ], { timeout: 70000, maxBuffer: 2 * 1024 * 1024 });
     assert.match(stdout, /data-result="pass"/, `Browser regression failed:\n${stdout}`);
   } finally {
     await server.close();
     await rm(workspace, { recursive: true, force: true });
   }
+}
+
+test('displays the selectable six-day calendar with the correct crews and times', { skip: !browser, timeout: 90000 }, async () => {
+  await verifyCalendar('/__six-day-test', 'two-day-shift-calendar-browser.jsx');
+});
+
+test('displays the four-crew day and night calendar from January 2027', { skip: !browser, timeout: 90000 }, async () => {
+  await verifyCalendar('/__four-day-test', 'four-day-shift-calendar-browser.jsx');
 });

@@ -3,6 +3,8 @@ import styled from 'styled-components';
 import { usePageImage } from '../../../hooks/usePageImage';
 import { supabase } from '../../../lib/supabase';
 import { deleteShiftSystem } from './deleteShiftSystem';
+import { FOUR_DAY_FOUR_NIGHT_96_OFF, validFourShiftRotation } from './fourDayFourNightSchedule';
+import { shiftTimes } from './twoDayTwoNightSchedule';
 
 const MainContent = styled.main`
   margin: 10px;
@@ -488,6 +490,12 @@ export const ShiftSystemDefinition: React.FC = () => {
       setSaveMessage(`Cannot save: ${rotationWarning}`);
       return;
     }
+    if (shiftSystemName.trim() === FOUR_DAY_FOUR_NIGHT_96_OFF &&
+      (!validFourShiftRotation(current.numberOfShifts, current.rotationOrder, current.shiftNames, current.shiftColors)
+        || !current.startDate || !shiftTimes(current.startTime) || current.durationHours !== 12)) {
+      setSaveMessage('Cannot save: this pattern requires four distinct shifts, a start date and time, and a 12-hour duration.');
+      return;
+    }
     setSaving(true);
     try {
       // If setting this as default, unset others first (optional but safer)
@@ -902,6 +910,11 @@ export const ShiftSystemDefinition: React.FC = () => {
               ))}
               {rotationWarning && (
                 <div style={{ fontSize: 12, color: '#b91c1c' }}>{rotationWarning}</div>
+              )}
+              {shiftSystemName.trim() === FOUR_DAY_FOUR_NIGHT_96_OFF && (
+                <div style={{ fontSize: 12, color: '#334155' }}>
+                  Each crew works four day shifts, has four dates with no shift start, works four night shifts, and has four more dates with no shift start. The crew in position 3 works the first night block.
+                </div>
               )}
             </CompactFieldColumn>
           {/* Registered Shift Systems spanning columns 2–3 (inside grid) */}

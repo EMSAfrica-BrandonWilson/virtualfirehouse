@@ -9,9 +9,22 @@ const definition = {
   active: false
 };
 
+const fourDayDefinition = {
+  system_name: '4(12hrs-Day) / (96hrs-Off) / 4(12hrs-Night)',
+  number_of_shifts: 4,
+  start_date: '2027-01-01',
+  start_time: '07:00:00',
+  duration_hours: 12,
+  shift_names: ['Blue Shift', 'Green Shift', 'Red Shift', 'Yellow Shift'],
+  rotation_order: [0, 2, 1, 3],
+  shift_colors: ['#1177BB', '#008000', '#DC3545', '#FFD700'],
+  active: false
+};
+
 export const supabase = {
   from(table) {
-    const result = { data: table === '02_admin_shift_system_definitions' ? [definition] : [], error: null };
+    const selected = location.pathname === '/__four-day-test' ? fourDayDefinition : definition;
+    const result = { data: table === '02_admin_shift_system_definitions' ? [selected] : [], error: null };
     const query = {
       select() { return this; },
       eq() { return this; },
