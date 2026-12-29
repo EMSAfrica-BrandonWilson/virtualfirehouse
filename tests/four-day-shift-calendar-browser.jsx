@@ -7,7 +7,7 @@ window.Date = class extends RealDate {
   constructor(...args) { super(...(args.length ? args : [2027, 0, 1, 12])); }
   static now() { return new RealDate(2027, 0, 1, 12).getTime(); }
 };
-localStorage.setItem('defaultShiftSystem:guest', '4(12hrs-Day) / (96hrs-Off) / 4(12hrs-Night)');
+localStorage.setItem('defaultShiftSystem:guest', '(4x12hrs) Day Shifts / 96hrs Off Duty / (4x12hrs) Night Shifts');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function assert(value, message) { if (!value) throw new Error(message); }
 

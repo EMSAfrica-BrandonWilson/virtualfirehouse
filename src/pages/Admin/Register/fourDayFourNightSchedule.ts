@@ -1,4 +1,4 @@
-export const FOUR_DAY_FOUR_NIGHT_96_OFF = '4(12hrs-Day) / (96hrs-Off) / 4(12hrs-Night)';
+export const FOUR_DAY_FOUR_NIGHT_96_OFF = '(4x12hrs) Day Shifts / 96hrs Off Duty / (4x12hrs) Night Shifts';
 
 export function fourDayFourNightAssignments(daysFromStart: number): { day: number; night: number } {
   const phase = ((daysFromStart % 16) + 16) % 16;

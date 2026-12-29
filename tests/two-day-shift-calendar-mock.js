@@ -10,7 +10,7 @@ const definition = {
 };
 
 const fourDayDefinition = {
-  system_name: '4(12hrs-Day) / (96hrs-Off) / 4(12hrs-Night)',
+  system_name: '(4x12hrs) Day Shifts / 96hrs Off Duty / (4x12hrs) Night Shifts',
   number_of_shifts: 4,
   start_date: '2027-01-01',
   start_time: '07:00:00',
