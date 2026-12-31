@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useRef, ReactNode , useCallback} from 'react';
 import { User, Session } from '@supabase/supabase-js';
-import { getSupabaseClient, isSupabaseFallback, resetSupabaseClient } from '../lib/supabase';
+import { createRoleVerificationClient, getSupabaseClient, isSupabaseFallback, resetSupabaseClient } from '../lib/supabase';
 import { formatDateTimeReadable } from '../lib/utils';
 import { pdfOwner, synchronizePdfOwner } from '../lib/pdfAccess';
 
@@ -330,7 +330,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     let timeoutId: number | undefined;
     try {
       if (isSupabaseFallback) throw new Error('Database connection is not configured.');
-      const query = getSupabaseClient().from('user_roles')
+      const query = createRoleVerificationClient(token).from('user_roles')
         .select('role_name').eq('user_id', userId).abortSignal(controller.signal);
       const timeout = new Promise<never>((_, reject) => {
         timeoutId = window.setTimeout(() => {
@@ -382,11 +382,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     };
     const refreshOnFocus = () => void verifyAccountRole(accountUserId, accountToken, accountIdentity);
-    const interval = window.setInterval(refreshWhenVisible, 30_000);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     window.addEventListener('focus', refreshOnFocus);
     return () => {
-      window.clearInterval(interval);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
       window.removeEventListener('focus', refreshOnFocus);
     };

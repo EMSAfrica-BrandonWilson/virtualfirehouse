@@ -11,13 +11,13 @@ test('defaults to monthly only on the third Tuesday', () => {
   assert.equal(defaultChecklist(new Date(2028, 1, 15)), 'monthly');
 });
 
-test('recognizes ARO and ARO Supervisor ranks without including other supervisors', () => {
-  assert.equal(isChecklistOperatorRank({ name: 'Alarm Room Operator', code: 'ARO' }), true);
-  assert.equal(isChecklistOperatorRank({ name: 'ARO Supervisor', code: null }), true);
-  assert.equal(isChecklistOperatorRank({ name: 'Other', code: 'ARO_SUPERVISOR' }), true);
-  assert.equal(isChecklistOperatorRank({ name: 'Alarm Room Operator Supervisor', code: null }), true);
-  assert.equal(isChecklistOperatorRank({ name: 'Supervisor: Fire Control', code: 'SFC' }), false);
-  assert.equal(isChecklistOperatorRank({ name: 'Firefighter', code: 'FF' }), false);
+test('recognizes only FARO and S-FARO rank codes', () => {
+  assert.equal(isChecklistOperatorRank({ code: 'FARO' }), true);
+  assert.equal(isChecklistOperatorRank({ code: ' s-faro ' }), true);
+  assert.equal(isChecklistOperatorRank({ code: 'ARO' }), false);
+  assert.equal(isChecklistOperatorRank({ code: 'ARO_SUPERVISOR' }), false);
+  assert.equal(isChecklistOperatorRank({ code: 'SFC' }), false);
+  assert.equal(isChecklistOperatorRank({ code: null }), false);
 });
 
 test('daily and monthly checklists start checked and monthly includes every daily item', () => {

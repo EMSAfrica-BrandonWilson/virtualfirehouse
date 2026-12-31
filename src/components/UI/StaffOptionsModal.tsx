@@ -424,7 +424,9 @@ export const StaffOptionsModal: React.FC<StaffOptionsModalProps> = ({ isOpen, ty
           const { error: upErr } = await supabase
             .from('02_admin_register_fd2_operational_shifts')
             .update(shiftData)
-            .eq('id', editingId);
+            .eq('id', editingId)
+            .select('id')
+            .single();
           if (upErr) throw new Error(upErr.message || 'Failed to update Operational Shift');
         } else {
           const { error: insErr } = await supabase
@@ -506,10 +508,18 @@ export const StaffOptionsModal: React.FC<StaffOptionsModalProps> = ({ isOpen, ty
           .single();
         if (delErr) throw new Error(delErr.message || `Failed to delete ${getSingularName()}`);
       } else if (type === 'operational_shifts') {
+        const { count, error: countErr } = await supabase
+          .from('02_admin_staff_1_registration')
+          .select('staff_id', { count: 'exact', head: true })
+          .eq('operational_shift_id', id);
+        if (countErr || count === null) throw new Error(countErr?.message || 'Unable to check whether staff are assigned to this shift');
+        if (count > 0) throw new Error(`Cannot delete "${name}": ${count} staff member(s) are assigned to it. Reassign them first.`);
         const { error: delErr } = await supabase
           .from('02_admin_register_fd2_operational_shifts')
           .delete()
-          .eq('id', id);
+          .eq('id', id)
+          .select('id')
+          .single();
         if (delErr) throw new Error(delErr.message || `Failed to delete ${getSingularName()}`);
       } else {
         const { error } = await supabase.functions.invoke('dropdown-options-crud', {
@@ -544,7 +554,9 @@ export const StaffOptionsModal: React.FC<StaffOptionsModalProps> = ({ isOpen, ty
         const { error: upErr } = await supabase
           .from('02_admin_register_fd2_operational_shifts')
           .update({ active: !currentActive })
-          .eq('id', id);
+          .eq('id', id)
+          .select('id')
+          .single();
         if (upErr) throw new Error(upErr.message || `Failed to ${!currentActive ? 'activate' : 'deactivate'} ${getSingularName()}`);
       } else {
         const { error } = await supabase.functions.invoke('dropdown-options-crud', {

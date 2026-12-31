@@ -187,10 +187,10 @@ const getLeftMenuItems = (currentPath: string, isSystemAdmin: boolean = false, u
         { name: 'emergency-contact', path: '/admin/register/staff/emergency-contact', text: 'Emergency Contact Info' },
         { name: 'equipment-issued', path: '/admin/register/staff/equipment-issued', text: 'Equipment Issued' },
         { name: 'print-staff-record', path: '/admin/register/staff/print-record', text: 'Print Staff Record' },
-        { name: 'report-blue', path: '/admin/register/staff/report-blue-shift', text: 'Report: Shift Distribution Lists' },
+        { name: 'report-blue', path: '/admin/register/staff/report-blue-shift', text: 'Shift Distribution Reports' },
         { name: 'report-green', path: '/admin/register/staff/report-green-shift', text: 'Report: Green Shift' },
         { name: 'report-red', path: '/admin/register/staff/report-red-shift', text: 'Report: Red Shift' },
-        { name: 'report-shifts', path: '/admin/register/staff/reports-shifts', text: 'Reports: Shifts' },
+        { name: 'report-shifts', path: '/admin/register/staff/reports-shifts', text: 'Report: All Shifts' },
       ];
     }
     
@@ -313,7 +313,7 @@ const getLeftMenuItems = (currentPath: string, isSystemAdmin: boolean = false, u
       return [
         { name: 'ecc-checklists-main', path: '/control/ecc-checklists', text: 'ECC Checklists' },
         { name: 'appliance-bay-doors', path: '/control/ecc-checklists/appliance-bay-doors', text: 'Appliance Bay Doors' },
-        { name: 'two-way-radios', path: '/control/ecc-checklists/two-way-radios', text: 'Two-way Radios' },
+        { name: 'two-way-radios', path: '/control/ecc-checklists/two-way-radios', text: 'Portable Radios' },
         { name: 'telephones', path: '/control/ecc-checklists/telephones', text: 'Telephones' },
         { name: 'refuelling-log-book', path: '/control/ecc-checklists/refuelling-log-book', text: 'Refuelling Log Book' },
       ];

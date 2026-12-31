@@ -16,11 +16,11 @@ async function run() {
   root.render(React.createElement(ShiftSystems));
   for (let i = 0; i < 200 && !document.querySelector('[title^="Blue Shift - Day"]'); i++) await wait(20);
   const expected = [
-    ['Blue Shift', 'Green Shift'], ['Red Shift', 'Yellow Shift'],
-    ['Green Shift', 'Blue Shift'], ['Yellow Shift', 'Red Shift']
+    ['Blue Shift', 'Yellow Shift'], ['Green Shift', 'Red Shift'],
+    ['Yellow Shift', 'Blue Shift'], ['Red Shift', 'Green Shift']
   ];
   for (let day = 1; day <= 31; day++) {
-    const [dayCrew, nightCrew] = expected[Math.floor(((day - 1) % 16) / 4)];
+    const [dayCrew, nightCrew] = expected[Math.floor((day % 16) / 4)];
     const badges = [...document.querySelectorAll('[data-calendar-container] [title]')];
     const findBadge = (crew, type) => badges.find(el => el.title.startsWith(`${crew} - ${type}\n`) && el.parentElement.parentElement.firstElementChild.textContent.trim() === String(day));
     const dayBadge = findBadge(dayCrew, 'Day');
@@ -29,6 +29,12 @@ async function run() {
     assert(nightBadge && nightBadge.title.includes('19:00 - 07:00'), `Wrong night assignment on January ${day}`);
     assert(dayBadge.compareDocumentPosition(nightBadge) & Node.DOCUMENT_POSITION_FOLLOWING, `Wrong shift order on January ${day}`);
   }
+  [...document.querySelectorAll('button')].find(button => button.textContent.includes('Previous')).click();
+  await wait(100);
+  const badges = [...document.querySelectorAll('[data-calendar-container] [title]')];
+  const findDecember31 = (crew, type) => badges.find(el => el.title.startsWith(`${crew} - ${type}\n`) && el.parentElement.parentElement.firstElementChild.textContent.trim() === '31');
+  assert(findDecember31('Blue Shift', 'Day')?.title.includes('07:00 - 19:00'), 'Blue day shift missing on December 31');
+  assert(findDecember31('Yellow Shift', 'Night')?.title.includes('19:00 - 07:00'), 'Yellow night shift missing on December 31');
   root.unmount();
 }
 run().then(() => { document.body.dataset.result = 'pass'; }).catch(error => {

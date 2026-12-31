@@ -12,11 +12,11 @@ const definition = {
 const fourDayDefinition = {
   system_name: '(4x12hrs) Day Shifts / 96hrs Off Duty / (4x12hrs) Night Shifts',
   number_of_shifts: 4,
-  start_date: '2027-01-01',
+  start_date: '2026-12-31',
   start_time: '07:00:00',
   duration_hours: 12,
   shift_names: ['Blue Shift', 'Green Shift', 'Red Shift', 'Yellow Shift'],
-  rotation_order: [0, 2, 1, 3],
+  rotation_order: [0, 1, 3, 2],
   shift_colors: ['#1177BB', '#008000', '#DC3545', '#FFD700'],
   active: false
 };

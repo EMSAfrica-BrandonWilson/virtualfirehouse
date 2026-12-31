@@ -6,6 +6,7 @@ let holdRoles = false;
 let role = 'system_admin';
 let roleError = false;
 let lastRoleSignal;
+let roleQueryCount = 0;
 const pendingProfiles = [];
 const pendingRoles = [];
 
@@ -38,6 +39,7 @@ const client = {
       },
       then(resolve, reject) {
         if (table !== 'user_roles') return Promise.reject(new Error(`Unexpected table: ${table}`)).then(resolve, reject);
+        roleQueryCount++;
         const result = holdRoles ? new Promise(resolve => pendingRoles.push({ resolve })) : Promise.resolve(roleResult());
         return result.then(resolve, reject);
       }
@@ -48,6 +50,10 @@ const client = {
 
 export const isSupabaseFallback = false;
 export const getSupabaseClient = () => client;
+export const createRoleVerificationClient = token => {
+  if (token !== session?.access_token) throw new Error('Role verification used the wrong session token');
+  return client;
+};
 export const resetSupabaseClient = () => {};
 export const mockAuth = {
   hold() { holdProfiles = true; holdRoles = true; },
@@ -60,6 +66,7 @@ export const mockAuth = {
     request.resolve(roleResult(nextRole, hasError));
   },
   pendingRoleCount() { return pendingRoles.length; },
+  roleQueryCount() { return roleQueryCount; },
   roleRequestAborted() { return lastRoleSignal?.aborted === true; },
   setRole(nextRole) { role = nextRole; roleError = false; },
   failRoles() { roleError = true; holdRoles = false; pendingRoles.splice(0).forEach(request => request.resolve(roleResult())); },

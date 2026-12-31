@@ -6,6 +6,18 @@ declare const __VITE_SUPABASE_ANON_KEY__: string;
 let supabaseClient: SupabaseClient | null = null;
 export let isSupabaseFallback = false;
 
+function getSupabaseConfig() {
+  const rawUrl = (import.meta?.env?.VITE_SUPABASE_URL ?? (__VITE_SUPABASE_URL__ || undefined)) as string | undefined;
+  const rawKey = (import.meta?.env?.VITE_SUPABASE_ANON_KEY ?? (__VITE_SUPABASE_ANON_KEY__ || undefined)) as string | undefined;
+  return { rawUrl, rawKey, url: (rawUrl || '').trim(), key: (rawKey || '').trim() };
+}
+
+export function createRoleVerificationClient(token: string): SupabaseClient {
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key) throw new Error('Database connection is not configured.');
+  return createClient(url, key, { accessToken: async () => token });
+}
+
 function createNoopClient() {
   const error = { message: 'Supabase not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.' };
   const response = { data: null, error };
@@ -62,10 +74,7 @@ function createNoopClient() {
 export function getSupabaseClient(): SupabaseClient {
   if (supabaseClient) return supabaseClient;
 
-  const rawUrl = (import.meta?.env?.VITE_SUPABASE_URL ?? (__VITE_SUPABASE_URL__ || undefined)) as string | undefined;
-  const rawKey = (import.meta?.env?.VITE_SUPABASE_ANON_KEY ?? (__VITE_SUPABASE_ANON_KEY__ || undefined)) as string | undefined;
-  const url = (rawUrl || '').trim() || undefined;
-  const key = (rawKey || '').trim() || undefined;
+  const { rawUrl, rawKey, url, key } = getSupabaseConfig();
 
   // Debug logs to trace env detection at runtime
   try {

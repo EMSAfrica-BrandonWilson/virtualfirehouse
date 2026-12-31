@@ -36,6 +36,8 @@ function type(input, value) {
 }
 
 async function run() {
+  const originalSetInterval = window.setInterval;
+  window.setInterval = (callback, delay, ...args) => originalSetInterval(callback, delay === 30_000 ? 100 : delay, ...args);
   sessionStorage.setItem('pdf_unverified_document', 'data:application/pdf;base64,AA==');
   createRoot(document.getElementById('root')).render(
     React.createElement(AuthProvider, null,
@@ -59,6 +61,13 @@ async function run() {
   type(homeInput, 'home content');
   type(adminInput, 'unfinished administrator form');
   await wait(50);
+  guardedInput.focus();
+  const queriesBeforeWait = mockAuth.roleQueryCount();
+  await wait(350);
+  assert(mockAuth.roleQueryCount() === queriesBeforeWait, 'A periodic role verification still runs');
+  assert(document.activeElement === guardedInput && guardedInput.value === 'unfinished route-guard form', 'Periodic verification interrupted form entry');
+  assert(!guardedInput.closest('[inert]') && !guardedInput.closest('[hidden]'), 'Periodic verification disabled the form');
+  window.setInterval = originalSetInterval;
   const dialog = document.createElement('dialog');
   const dialogButton = document.createElement('button');
   dialogButton.textContent = 'Dialog action';
@@ -114,6 +123,13 @@ async function run() {
   mockAuth.releaseRoles(true);
   await until(() => !guardedInput.closest('[inert]') && !homeInput.closest('[inert]'), 'RouteGuard did not restore content after role recheck');
   assert(document.getElementById('guarded') === guardedInput, 'Role recheck remounted the RouteGuard form');
+
+  mockAuth.holdRoleRequests();
+  document.dispatchEvent(new Event('visibilitychange'));
+  await until(() => mockAuth.pendingRoleCount() === 1, 'Visible tab did not recheck account access');
+  assert(guardedInput.closest('[inert]'), 'Content remained interactive while visibility access was checked');
+  mockAuth.releaseRoles(true);
+  await until(() => !guardedInput.closest('[inert]'), 'Content did not recover after visibility access check');
 
   mockAuth.hold();
   mockAuth.emit('TOKEN_REFRESHED', 'first', 'token-3');

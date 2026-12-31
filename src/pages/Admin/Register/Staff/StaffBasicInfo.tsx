@@ -565,6 +565,7 @@ export const StaffBasicInfo: React.FC = () => {
   const [operationalShifts, setOperationalShifts] = useState<OperationalShift[]>([]);
   const [ranks, setRanks] = useState<Rank[]>([]);
   const [showRankOptionsModal, setShowRankOptionsModal] = useState(false);
+  const [showShiftOptionsModal, setShowShiftOptionsModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
   const [error, setError] = useState('');
@@ -805,7 +806,7 @@ export const StaffBasicInfo: React.FC = () => {
           dateOfBirth: staffData.date_of_birth || '',
           age: '',
           gender: staffData.gender || '',
-          nationality: staffData.nationality || '',
+          nationality: staffData.nationality || (sessionStorage.getItem('basic_info_view_mode') === 'true' ? '' : 'Saudi Arabian'),
           telephoneNumber: staffData.telephone_number || '',
           emailAddress: staffData.email_address || '',
           employmentStartDate: staffData.employment_start_date || '',
@@ -1317,19 +1318,26 @@ export const StaffBasicInfo: React.FC = () => {
             </FieldColumn>
             <FieldColumn>
               <Label htmlFor="operationalShiftId">Operational Shift</Label>
-              <Select
-                id="operationalShiftId"
-                name="operationalShiftId"
-                value={formData.operationalShiftId}
-                onChange={handleInputChange}
-              >
-                <option value="">Select operational shift (optional)</option>
-                {operationalShifts.map(shift => (
-                  <option key={shift.id} value={shift.id}>
-                    {shift.name}
-                  </option>
-                ))}
-              </Select>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Select
+                  id="operationalShiftId"
+                  name="operationalShiftId"
+                  value={formData.operationalShiftId}
+                  onChange={handleInputChange}
+                  style={{ flex: 1 }}
+                >
+                  <option value="">Select operational shift (optional)</option>
+                  {formData.operationalShiftId && !operationalShifts.some(shift => shift.active !== false && String(shift.id) === formData.operationalShiftId) && (
+                    <option value={formData.operationalShiftId}>Unresolved or inactive shift (ID {formData.operationalShiftId})</option>
+                  )}
+                  {operationalShifts.filter(shift => shift.active !== false).map(shift => (
+                    <option key={shift.id} value={shift.id}>
+                      {shift.name}
+                    </option>
+                  ))}
+                </Select>
+                <OptionsLink type="button" aria-label="Operational shift options" onClick={() => setShowShiftOptionsModal(true)}>Options</OptionsLink>
+              </div>
             </FieldColumn>
           </ThreeColumnRow>
 
@@ -1400,6 +1408,16 @@ export const StaffBasicInfo: React.FC = () => {
               )}
             </PhotoPlaceholder>
           </PhotoSection>
+
+          {/* Modal: Operational Shift Options (kept before the rank modal so its labels resolve to its own fields) */}
+          {showShiftOptionsModal && (
+            <StaffOptionsModal
+              isOpen
+              type="operational_shifts"
+              onClose={() => setShowShiftOptionsModal(false)}
+              onOptionsUpdate={loadOperationalShifts}
+            />
+          )}
 
           {/* Modal: Rank Options */}
           <StaffOptionsModal

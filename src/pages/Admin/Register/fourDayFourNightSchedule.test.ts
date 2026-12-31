@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { fourDayFourNightAssignments, validFourShiftRotation } from './fourDayFourNightSchedule';
 
 test('rotates four crews through day, four off dates, night and four off dates', () => {
-  const crews = ['Blue Shift', 'Red Shift', 'Green Shift', 'Yellow Shift'];
+  const crews = ['Blue Shift', 'Green Shift', 'Yellow Shift', 'Red Shift'];
   const expected = [
-    ['Blue Shift', 'Green Shift'], ['Red Shift', 'Yellow Shift'],
-    ['Green Shift', 'Blue Shift'], ['Yellow Shift', 'Red Shift']
+    ['Blue Shift', 'Yellow Shift'], ['Green Shift', 'Red Shift'],
+    ['Yellow Shift', 'Blue Shift'], ['Red Shift', 'Green Shift']
   ];
   for (let day = -32; day < 64; day++) {
     const assignment = fourDayFourNightAssignments(day);

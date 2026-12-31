@@ -1,9 +1,8 @@
 export type CheckType = 'daily' | 'monthly';
 
-export function isChecklistOperatorRank(rank: { name: string | null; code: string | null }): boolean {
-  const normalize = (value: string | null) => (value || '').trim().toLowerCase().replace(/[_\s-]+/g, ' ');
-  const eligible = new Set(['aro', 'aro supervisor', 'alarm room operator', 'alarm room operator supervisor']);
-  return eligible.has(normalize(rank.name)) || eligible.has(normalize(rank.code));
+export function isChecklistOperatorRank(rank: { code: string | null }): boolean {
+  const code = rank.code?.trim().toUpperCase();
+  return code === 'FARO' || code === 'S-FARO';
 }
 
 export const dailyChecks = [
